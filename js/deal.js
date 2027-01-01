@@ -9,7 +9,7 @@
   CS.makeDeal = G => {
     const O = CS.OFFER.popup || {}, X = {}, pic = $('deal-p'), names = $('deal-l'), list = G.prizes.list.slice(-3).reverse(), tags = list.map((p, i) => { const li = document.createElement('li'), n = document.createElement('b'), a = document.createElement('span'); n.textContent = 'Level ' + p.level; a.textContent = ' wins ' + p.amount; a.className = 'away'; li.style.color = INK[i]; li.append(n, a); names.append(li); return li; });
     $('deal-h').textContent = O.title || ''; $('deal-go').textContent = O.button || 'Play';
-    X.wanted = () => O.show !== false && list.length > 0 && G.prizes.more();
+    X.wanted = () => O.show !== false && list.length > 0 && G.prizes.more() && !G.prizes.left();
     X.draw = () => {
       const box = pic.getBoundingClientRect(), w = box.width, h = box.height, d = G.dpr; if (w < 40) return; pic.width = Math.round(w * d); pic.height = Math.round(h * d); const g = pic.getContext('2d'), tall = h > w * 1.05;
       const words = document.querySelector('#deal .words').getBoundingClientRect(), go = $('deal-go').getBoundingClientRect(), pad = Math.max(20, Math.min(w, h) * 0.06), top = tall ? words.bottom - box.top + pad * 0.6 : pad, low = tall ? go.top - box.top - pad * 0.7 : h - pad, left = pad, right = tall ? w - pad : words.left - box.left - pad;
@@ -21,7 +21,7 @@
       cards.forEach((a, i) => cards.forEach((b, j) => { if (j <= i) return; const [c, q] = layer(); q.setTransform(1, 0, 0, 1, 0, 0); q.drawImage(a.c, 0, 0); q.globalCompositeOperation = 'source-in'; q.drawImage(b.c, 0, 0); q.fillStyle = OVER['' + i + j]; q.fillRect(0, 0, c.width, c.height); g.drawImage(c, 0, 0); }));
       cards.forEach((q, i) => { const e = tags[i].style, b = q.b; tags[i].className = [tall ? 'under' : 'above', 'right', 'beside'][i]; e.left = (i ? b.x + b.w : b.x).toFixed(1) + 'px'; e.top = (i || !tall ? b.y : b.y + b.h).toFixed(1) + 'px'; });
     };
-    X.open = () => { const n = G.prizes.next(), shut = G.prizes.left(n) > 0; $('deal-t').textContent = shut ? G.prizes.news(n) : O.line || ''; G.show('deal', $('deal-go')); X.draw(); };
+    X.open = () => { $('deal-t').textContent = O.line || ''; G.show('deal', $('deal-go')); X.draw(); };
     $('deal-x').addEventListener('click', () => { G.audio.start(); G.sfx('ui'); G.hide(); }); $('deal-go').addEventListener('click', () => { G.audio.start(); G.sfx('ui'); G.hide(); G.begin(); });
     return X;
   };

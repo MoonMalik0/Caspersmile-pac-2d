@@ -1,9 +1,10 @@
 /* A level from start to finish. First the number stands on the page by itself. Then the lanes open from where you start, and you can go.
    Once the last mint is eaten the lanes close again, only the number is left, and it moves aside for what you have won.
-   The rules of the chase are in run.js. This is everything round them: three lives, points, and where the maze stands on the screen. */
+   The rules of the chase are in run.js. This is everything round them: losing a life, points, and where the maze stands on the screen.
+   The lives are the same ones on every level. They are counted in prizes.js. */
 (function () {
   'use strict';
-  const CS = window.CS, { clamp, lerp, ease } = CS, LIVES = 3;
+  const CS = window.CS, { clamp, lerp, ease } = CS;
   /* the colours of level i, and what is printed on it: what it wins, or the shape in mazes.js */
   CS.toneOf = i => CS.tone(CS.MAZES[i].tone);
   CS.printOf = (i, P) => { const p = P.at(i); return p ? p.amount : CS.MAZES[i].shape; };
@@ -12,26 +13,24 @@
   CS.whole = B => ({ x: 0.35, y: 0.35, w: B.W - 0.7, h: B.H - 0.7 });
 
   CS.makePlay = G => {
-    const A = { i: -1, at: 'off', t: 0, lives: LIVES, score: 0, misses: 0, board: null, run: null }, P = G.prizes, $ = id => document.getElementById(id); let F = null, back = null, hop = null, tween = null, moved = false, size = 1, foes = 1;
+    const A = { i: -1, at: 'off', t: 0, lives: 0, score: 0, misses: 0, board: null, run: null }, P = G.prizes, $ = id => document.getElementById(id); let F = null, back = null, hop = null, tween = null, moved = false, size = 1, foes = 1;
     const set = at => { A.at = at; A.t = 0; };
     /* which of the two mazes fits this screen better */
     const shape = S => { const r = $('stage').getBoundingClientRect(), k = m => Math.min(r.width / (m[0].length - 0.7), r.height / (m.length - 0.7)); return k(S.tall) > k(S.wide) ? 'tall' : 'wide'; };
 
     A.start = (i, form) => {
-      const S = CS.MAZES[i], f = form || shape(S), quick = (S.quick || {})[f] || 1, B = CS.makeBoard({ map: S[f], print: CS.printOf(i, P), tone: CS.toneOf(i) }); A.i = i; A.board = B; A.misses = 0; A.score = 0; A.lives = P.lives(i, LIVES); tween = hop = back = null;
+      const S = CS.MAZES[i], f = form || shape(S), quick = (S.quick || {})[f] || 1, B = CS.makeBoard({ map: S[f], print: CS.printOf(i, P), tone: CS.toneOf(i) }); A.i = i; A.board = B; A.misses = P.fails[i] || 0; A.score = 0; A.lives = P.lives(); tween = hop = back = null;
       A.run = CS.makeRun(S, { board: B, sfx: G.sfx, score: n => { A.score += n; }, lose, win, pace: () => quick * (1 - 0.05 * Math.min(4, A.misses)) }); A.run.reset(true); F = B.far(A.run.start[0], A.run.start[1]); size = 0; foes = 0; set('solid'); A.place(true); G.audio.tune(S.song); G.sfx('stamp'); hud();
     };
-    /* another go on the same level. The mints already eaten stay eaten */
-    A.again = () => { A.misses++; A.lives = P.lives(A.i, LIVES); A.score = 0; ready(true); G.audio.tune(CS.MAZES[A.i].song); };
     const ready = full => { A.run.reset(full); G.input.release(); size = 0; foes = 0; set('ready'); hud(); };
     /* straight to the end of a level, for the links that jump ahead */
-    A.jump = won => { A.run.skip(won ? 1 : 0.62); A.score = won ? 2350 : 930; size = foes = 1; set('run'); hud(); if (won) win(); else { A.lives = 1; lose(); } };
+    A.jump = won => { A.run.skip(won ? 1 : 0.62); A.score = won ? 2350 : 930; size = foes = 1; set('run'); hud(); if (won) win(); else { P.set(1); lose(); } };
     A.off = () => { set('off'); A.i = -1; A.board = A.run = F = back = hop = tween = null; };
 
     /* ---------- how it goes ---------- */
-    function lose() { if (A.at !== 'run') return; A.lives--; P.spend(A.i, A.lives); G.sfx('caught'); G.audio.duck(0.35); set('caught'); hud(); }
+    function lose() { if (A.at !== 'run') return; A.lives = P.spend(A.i, A.score); G.sfx('caught'); G.audio.duck(0.35); set('caught'); hud(); }
     function win() { if (A.at !== 'run') return; A.score += A.lives * 500; G.sfx('clear'); G.audio.duck(0.35); back = A.board.far(A.run.you.c, A.run.you.r); set('won'); hud(); }
-    const hud = () => G.hud({ i: A.i, lives: A.lives, of: LIVES, score: A.score, hint: A.at === 'ready' ? (G.input.touch ? 'Swipe to start' : 'Press an arrow key to start') : ['won', 'close', 'number', 'prize', 'over'].includes(A.at) ? '' : P.hint(A.i) });
+    const hud = () => G.hud({ i: A.i, lives: A.lives, of: P.of, score: A.score, hint: A.at === 'ready' ? (A.lives === 1 && P.of > 1 ? 'Last life. ' : '') + (G.input.touch ? 'Swipe to start' : 'Press an arrow key to start') : ['won', 'close', 'number', 'prize', 'over'].includes(A.at) ? '' : P.hint(A.i) });
     A.hud = hud;
     A.step = (dt, way) => {
       if (A.at === 'off') return; const R = A.run, calm = G.calm; A.t += dt;

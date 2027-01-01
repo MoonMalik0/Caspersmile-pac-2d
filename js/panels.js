@@ -1,4 +1,4 @@
-/* The words and buttons: the bar at the top, the note, How to play, the six levels, and the three panels the maze steps aside for. */
+/* The words and buttons: the bar at the top, the title, the note, How to play, the six levels, the time until the lives come back, and the three panels the maze steps aside for. */
 (function () {
   'use strict';
   const CS = window.CS, { clamp } = CS, $ = id => document.getElementById(id), NB = '\u00A0';
@@ -22,19 +22,26 @@
     const boxes = { over: codeBox($('over-c')), prize: codeBox($('prize-c')), mine: codeBox($('mine')) };
 
     /* ---------- the bar at the top ---------- */
-    const lives = $('lives'), score = $('score'), hint = $('lv-h');
+    const score = $('score'), hint = $('lv-h');
+    /* a row of ghosts, one for each life. Those that are lost are dark */
+    const ghosts = (e, n) => { if (e.children.length !== P.of) e.innerHTML = Array(P.of).fill(CS.art.svg()).join(''); [...e.children].forEach((q, i) => q.classList.toggle('gone', i >= n)); e.setAttribute('aria-label', P.some(n) + ' left'); };
     G.hud = o => {
-      $('lv-n').textContent = 'Level ' + (o.i + 1); if (hint.textContent !== o.hint) hint.textContent = o.hint; if (lives.children.length !== o.of) lives.innerHTML = Array(o.of).fill(CS.art.svg()).join('');
-      [...lives.children].forEach((e, n) => e.classList.toggle('gone', n >= o.lives)); lives.setAttribute('aria-label', o.lives + (o.lives === 1 ? ' life' : ' lives') + ' left'); G.points(o.score);
+      $('lv-n').textContent = 'Level ' + (o.i + 1); if (hint.textContent !== o.hint) hint.textContent = o.hint; ghosts($('lives'), o.lives); G.points(o.score);
     };
     G.points = n => { score.textContent = commas(n); };
     U.sound = () => { const on = G.audio.on; $('mute').classList.toggle('off', !on); $('mute').setAttribute('aria-pressed', String(on)); $('menu-s').textContent = on ? 'Sound on' : 'Sound off'; };
 
+    /* ---------- out of lives: the time until they come back, wherever it is shown ---------- */
+    const clocks = [...document.querySelectorAll('.clock')]; let shut = P.left() > 0;
+    U.clocks = () => { const ms = P.left(), on = P.begun() && !P.all() ? 'Carry on at level' + NB + (P.next() + 1) + ' in' : 'Play again in'; for (const c of clocks) { c.firstElementChild.textContent = on; c.lastElementChild.textContent = P.clock(ms); } $('pool-t').textContent = ms ? 'Back in ' + P.clock(ms) : ''; for (const q of fields) if (q.wait) q.s.textContent = says(q); return ms > 0; };
+    /* five times a second. Once the time is up, the screen that is open changes by itself */
+    U.tick = () => { const now = P.left() > 0; if (now) U.clocks(); if (now === shut) return; shut = now; if (G.panel === 'over') out(); else if (G.state === 'title') { U.title(); if (!G.panel && !now) $('play').focus({ preventScroll: true }); } else if (G.state === 'levels') U.levels(); else if (G.state === 'leaders') G.leaders.foot(); };
+
     /* ---------- the title ---------- */
     U.title = () => {
-      const old = P.begun(), top = P.top(), n = P.next(), shut = P.news(n); $('play').textContent = old ? (P.all() ? 'Levels' : 'Continue') : 'Play'; $('levels').hidden = !old || P.all(); $('again').hidden = !old;
-      const wins = P.list.map(p => p.level), last = wins.pop(); $('lead').textContent = !old ? 'Eat every mint to clear the level.' + (last ? ' ' + (wins.length ? 'Levels' + NB + wins.join(', ') + ' and' + NB + last + ' win' : 'Level' + NB + last + ' wins') + ' you a discount.' : '')
-        : [top ? 'You have ' + top.amount + '.' : '', P.all() ? 'All ' + N + ' levels cleared.' : P.left(n) ? shut : 'Next' + NB + 'up: level' + NB + (n + 1) + (P.beats(P.at(n)) ? ' for ' + P.at(n).amount : '') + '.'].filter(Boolean).join(' ');
+      const old = P.begun(), top = P.top(), n = P.next(), wait = U.clocks(), k = P.lives(), few = k < P.of ? P.some(k) + ' left.' : ''; $('play').hidden = wait; $('rest').hidden = !wait; $('play').textContent = old ? (P.all() ? 'Levels' : 'Continue') : 'Play'; $('levels').hidden = !old || (P.all() && !wait); $('again').hidden = !old;
+      const wins = P.list.map(p => p.level), last = wins.pop(); $('lead').textContent = wait ? 'Out of lives.' + (top ? ' You still have' + NB + top.amount + '.' : '') : !old ? 'Eat every mint to clear the level.' + (last ? ' ' + (wins.length ? 'Levels' + NB + wins.join(', ') + ' and' + NB + last + ' win' : 'Level' + NB + last + ' wins') + ' you a discount.' : '') + (few ? ' ' + few : '')
+        : [top ? 'You have ' + top.amount + '.' : '', P.all() ? 'All ' + N + ' levels cleared.' : 'Next' + NB + 'up: level' + NB + (n + 1) + (P.beats(P.at(n)) ? ' for ' + P.at(n).amount : '') + '.', few].filter(Boolean).join(' ');
     };
 
     /* ---------- the note: the levels as steps. Each prize has a block of its own colour, as wide as the levels it takes, and a lane runs along under them all ---------- */
@@ -54,44 +61,44 @@
        A field in the colour of the level. Cleared: the number is whole and lit. Ready to play: lit, with the maze across it. Not open yet: only the dark shape of it */
     const fields = CS.MAZES.map((S, i) => {
       const li = el('li'), b = el('button', 'field'), c = document.createElement('canvas'), t = el('span', 't'), name = el('b', '', 'Level ' + (i + 1)), s = el('span', 's'), T = CS.toneOf(i); b.type = 'button'; b.style.cssText = `--page:${T.page};--soft:${T.soft};--words:${CS.words(T.page)}`; c.setAttribute('aria-hidden', 'true'); t.append(name, s); b.append(c, t); li.append(b); $('fields').append(li);
-      b.addEventListener('click', () => { G.audio.start(); if (!P.unlocked(i) || P.left(i)) return G.sfx('no'); G.sfx('ui'); G.level(i); }); return { b, c, s, i, boards: {}, wait: false };
+      b.addEventListener('click', () => { G.audio.start(); if (!P.unlocked(i) || P.left()) return G.sfx('no'); G.sfx('ui'); G.level(i); }); return { b, c, s, i, boards: {}, wait: false };
     });
-    const says = q => { const i = q.i, p = P.raw(i), top = P.top(), won = P.done(i), wait = P.left(i), best = P.best[i], past = p && !P.beats(p) && p !== top; q.wait = wait > 0; q.shut = !P.unlocked(i) || wait > 0; q.won = won; return won && past && !P.lost(p) ? 'Replaced by ' + top.amount : won ? 'Cleared' + (best ? ', best ' + commas(best) : '') : wait ? 'Opens again in ' + P.clock(wait) : !P.unlocked(i) ? 'Opens after level' + NB + i : P.at(i) ? 'Clear it for ' + p.amount : 'Ready to play' + (P.lost(p) ? ', without the ' + p.amount : ''); };
+    const says = q => { const i = q.i, p = P.at(i), top = P.top(), won = P.done(i), ms = P.left(), best = P.best[i], past = p && !P.beats(p) && p !== top; q.shut = !P.unlocked(i) || ms > 0; q.wait = ms > 0 && P.unlocked(i) && !won; q.won = won; return won && past ? 'Replaced by ' + top.amount : won ? 'Cleared' + (best ? ', best ' + commas(best) : '') : q.wait ? 'Opens in ' + P.clock(ms) : !P.unlocked(i) ? 'Opens after level' + NB + i : p ? 'Clear it for ' + p.amount : 'Ready to play'; };
     U.levels = () => {
-      const top = P.top(); boxes.mine(top, top ? 'You have ' + top.amount : ''); $('ladder').classList.toggle('has', !!top); let form = ''; for (const q of fields) {
-        const i = q.i; q.s.textContent = says(q); q.b.classList.toggle('shut', q.shut); q.b.setAttribute('aria-disabled', String(q.shut)); const p = P.raw(i); q.b.setAttribute('aria-label', 'Level ' + (i + 1) + (p ? ', ' + p.amount : '') + '. ' + q.s.textContent);
+      const top = P.top(); ghosts($('pool-g'), P.left() ? 0 : P.lives()); U.clocks(); boxes.mine(top, top ? 'You have ' + top.amount : ''); $('ladder').classList.toggle('has', !!top); let form = ''; for (const q of fields) {
+        const i = q.i; q.s.textContent = says(q); q.b.classList.toggle('shut', q.shut); q.b.setAttribute('aria-disabled', String(q.shut)); const p = P.at(i); q.b.setAttribute('aria-label', 'Level ' + (i + 1) + (p ? ', ' + p.amount : '') + '. ' + q.s.textContent);
         const r = q.b.getBoundingClientRect(), S = CS.MAZES[i], h = q.b.querySelector('.t').getBoundingClientRect().bottom - r.top, pad = Math.min(r.width, r.height) * 0.05, room = { left: pad, top: h + pad * 0.4, width: r.width - 2 * pad, height: r.height - h - pad * 1.4 }; if (r.width < 20 || room.height < 20) continue;
         form = form || (room.width > room.height * 0.98 ? 'wide' : 'tall'); const what = CS.printOf(i, P), key = form + what, B = q.boards[key] || (q.boards[key] = CS.makeBoard({ map: S[form], print: what, tone: CS.toneOf(i) }));
         Object.assign(B, CS.fit(CS.whole(B), room)); B.size(B.k * G.dpr); q.c.width = Math.round(r.width * G.dpr); q.c.height = Math.round(r.height * G.dpr); const g = q.c.getContext('2d'); g.scale(G.dpr, G.dpr); B.drawNumber(g, q.won ? B.T.ink : q.shut ? B.T.faint : B.T.glow); if (!q.won && !q.shut) B.drawWays(g);
       }
     };
-    U.first = () => fields[P.all() ? 0 : P.left(P.next()) ? Math.max(0, P.next() - 1) : P.next()].b;
+    U.first = () => fields[P.next()].b;
 
     /* ---------- paused ---------- */
-    U.menu = () => { const n = G.play.run.left(); $('menu-p').textContent = n + (n === 1 ? ' mint' : ' mints') + ' to go. ' + (P.warn(G.play.i) || (P.hint(G.play.i) ? P.hint(G.play.i) + '.' : '')); U.sound(); };
+    U.menu = () => { const n = G.play.run.left(), k = G.play.lives; $('menu-p').textContent = n + (n === 1 ? ' mint' : ' mints') + ' to go. ' + (k > 1 ? 'Your ' + P.some(k) + ' have to last for the rest of the game.' : 'This is your last life. Lose it and you can carry on after ' + P.wait() + '.'); U.sound(); };
 
-    /* ---------- out of lives: what you have won before is still yours. If the level has closed, how long for ---------- */
-    let lost = -1; const shutFor = $('over-w'), retry = $('retry'), quit = $('quit');
-    /* closed: the time runs, and the way out is the main button. Once it is over, or if the level never closes, you can try again */
-    const wait = first => { const ms = P.left(lost), shut = ms > 0; if (shut) shutFor.lastChild.textContent = P.clock(ms); if (!first && shutFor.hidden !== shut) return; shutFor.hidden = !shut; retry.hidden = shut; shutFor.firstChild.textContent = 'Level' + NB + (lost + 1) + ' opens again in'; quit.className = shut ? 'big' : 'plain'; if (!first) (shut ? quit : retry).focus({ preventScroll: true }); };
+    /* ---------- out of lives: what you have won is still yours, and so are the levels you have cleared. Once the lives are back you can try again ---------- */
+    const retry = $('retry'), ranks = $('over-r');
+    const out = first => { const wait = U.clocks(); $('over-h').textContent = wait ? 'Out of lives' : 'Your lives are back'; ghosts($('lives'), wait ? 0 : P.lives()); $('over-w').hidden = !wait; retry.hidden = wait; ranks.hidden = !wait; if (!first) (wait ? ranks : retry).focus({ preventScroll: true }); };
     G.over = (i, points, left) => {
-      const best = P.best[i], top = P.top(), shut = P.left(i) > 0; lost = i; $('over-p').textContent = 'You scored ' + commas(points) + (shut ? ', with ' + left + (left === 1 ? ' mint' : ' mints') + ' to go.' : '.') + (best ? ' Your best is ' + commas(best) + '.' : '') + (shut ? '' : ' ' + (left === 1 ? 'One mint is' : left + ' mints are') + ' left, and the ones you have eaten stay eaten.');
-      wait(true); boxes.over(top, top ? 'You still have ' + top.amount : ''); G.show('over', shut ? quit : retry);
+      const best = P.best[i], top = P.top(); $('over-p').textContent = 'You scored ' + commas(points) + ', with ' + left + (left === 1 ? ' mint' : ' mints') + ' to go.' + (best > points ? ' Your best is ' + commas(best) + '.' : '');
+      out(true); boxes.over(top, top ? 'You still have ' + top.amount : ''); G.show('over', retry.hidden ? ranks : retry);
     };
-    U.tick = () => { if (G.panel === 'over') wait(); else if (G.state === 'levels') { let redo = false; for (const q of fields) if (q.wait) { const ms = P.left(q.i); if (ms) q.s.textContent = 'Opens again in ' + P.clock(ms); else redo = true; } if (redo) U.levels(); } };
 
     /* ---------- a level is cleared ----------
        o: { first: it had not been cleared before, best: the best score so far, score } */
     G.won = (i, o) => {
-      const top = P.top(), p = P.at(i) && P.at(i) === top ? top : null, old = p && o.first ? P.list.filter(q => q.level < p.level && P.done(q.level - 1)).pop() : null, n = P.next(), more = !P.all(), closed = P.left(n) > 0, on = more && !closed, to = more && P.toward(n);
+      const top = P.top(), p = P.at(i) && P.at(i) === top ? top : null, old = p && o.first ? P.list.filter(q => q.level < p.level && P.done(q.level - 1)).pop() : null, n = P.next(), more = !P.all(), to = more && P.toward(n);
       $('prize-h').textContent = p ? (o.first ? 'You’ve won ' + p.amount : p.amount + ' is already yours') : 'Level ' + (i + 1) + ' cleared'; const scored = 'You scored ' + commas(o.score) + (o.best ? (o.score > o.best ? ', your best so far.' : '. Your best is ' + commas(o.best) + '.') : '.');
-      $('prize-p').textContent = [old ? 'It replaces your ' + old.amount + '.' : scored, !p && top ? 'You still have your ' + top.amount + '.' : '', !more ? 'That’s all ' + N + ' levels cleared.' : closed ? P.news(n) : P.beats(to) ? 'Next' + NB + 'up:' + NB + to.amount + (to.level === n + 1 ? '' : ' at level' + NB + to.level) + '.' : ''].filter(Boolean).join(' ');
-      boxes.prize(p); const row = $('prize-r'), go = on ? button('Play level ' + (n + 1), 'big', () => G.level(n)) : null, list = button('Levels', go ? 'plain' : 'big', () => G.goto('levels')); let shop = null; if (p && P.live()) { shop = el('a', 'plain', 'Use it in the shop'); shop.href = P.link(p); shop.target = '_blank'; shop.rel = 'noopener'; } row.replaceChildren(...[go, list, shop].filter(Boolean)); G.show('prize', go || list);
+      $('prize-p').textContent = [old ? 'It replaces your' + NB + old.amount + '.' : scored, 'You’re' + NB + G.leaders.place() + ' on the leaderboard.', !p && top ? 'You still have your' + NB + top.amount + '.' : '', !more ? 'That’s all ' + N + ' levels cleared.' : P.beats(to) ? 'Next' + NB + 'up:' + NB + to.amount + (to.level === n + 1 ? '' : ' at level' + NB + to.level) + '.' : ''].filter(Boolean).join(' ');
+      boxes.prize(p); const go = more ? button('Play level ' + (n + 1), 'big', () => G.level(n)) : null, board = button('Leaderboard', go ? 'plain' : 'big', () => G.goto('leaders')), list = go ? null : button('Levels', 'plain', () => G.goto('levels')); let shop = null; if (p && P.live()) { shop = el('a', 'plain', 'Use it in the shop'); shop.href = P.link(p); shop.target = '_blank'; shop.rel = 'noopener'; } $('prize-r').replaceChildren(...[go, board, list, shop].filter(Boolean)); G.show('prize', go || board);
     };
 
-    press($('resume'), () => G.hide()); press($('menu-l'), () => G.goto('levels')); $('menu-s').addEventListener('click', () => { G.sound(); G.sfx('ui'); }); press(retry, () => G.retry()); press(quit, () => G.goto('levels')); press($('ladder-x'), () => G.goto('title'));
+    /* the button to start with on the title. Out of lives there is no Play */
+    U.home = () => [$('play'), $('levels'), $('ranks')].find(e => !e.hidden);
+    press($('resume'), () => G.hide()); press($('menu-l'), () => G.goto('levels')); $('menu-s').addEventListener('click', () => { G.sound(); G.sfx('ui'); }); press(retry, () => G.retry()); press($('quit'), () => G.goto('levels')); press($('ladder-x'), () => G.goto('title')); for (const id of ['ranks', 'over-r']) press($(id), () => G.goto('leaders'));
     press($('play'), () => G.begin()); press($('levels'), () => G.goto('levels')); press($('agree'), () => G.goto('how')); press($('start'), () => { P.seen = true; P.save(); G.level(P.next()); }); $('mute').addEventListener('click', () => { G.audio.start(); G.sound(); }); $('pause').addEventListener('click', () => { G.sfx('ui'); G.back(false); });
-    press($('again'), () => { $('sure-t').textContent = 'Start a new game?' + (P.top() ? ' Your ' + P.top().amount + ' goes with the old one.' : ' The levels you have cleared close again.'); G.show('sure', $('no')); }); press($('no'), () => G.hide()); press($('yes'), () => { P.fresh(); G.hide(); G.layout(); $('play').focus({ preventScroll: true }); });
+    press($('again'), () => { const k = P.lives(); $('sure-t').textContent = 'Start a new game?' + (P.top() ? ' Your' + NB + P.top().amount + ' goes with the old one.' : ' The levels you have cleared close again.') + (P.left() ? ' You still have to wait for new lives.' : k < P.of ? ' You start with the ' + (k === 1 ? 'life' : k + NB + 'lives') + ' you have left.' : ''); G.show('sure', $('no')); }); press($('no'), () => G.hide()); press($('yes'), () => { P.fresh(); G.hide(); G.layout(); U.home().focus({ preventScroll: true }); });
     return U;
   };
 })();
