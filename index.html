@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mint Run by Caspersmile</title>
+<meta name="description" content="A flat maze chase. Eat every mint, keep away from the sweets, and light up the discount you win.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0A286B">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-9.5 -7.2 48 48'%3E%3Crect x='-9.5' y='-7.2' width='48' height='48' rx='11' fill='%230092FF'/%3E%3Cpath fill='%23FFFFFF' d='M14.3651 0C6.41377 0 0 6.41377 0 14.3651V31.4538C0 32.596 0.922528 33.5185 2.06471 33.5185C3.20688 33.5185 4.12941 32.596 4.12941 31.4538C4.12941 30.3116 5.05195 29.3891 6.19412 29.3891C7.3363 29.3891 8.25883 30.3116 8.25883 31.4538C8.25883 32.596 9.18136 33.5185 10.3235 33.5185C11.4657 33.5185 12.3882 32.596 12.3882 31.4538C12.3882 30.3116 13.3108 29.3891 14.4529 29.3891C15.5951 29.3891 16.5177 30.3116 16.5177 31.4538C16.5177 32.596 17.4402 33.5185 18.5823 33.5185C19.7246 33.5185 20.6471 32.596 20.6471 31.4538C20.6471 30.3116 21.5696 29.3891 22.7117 29.3891C23.854 29.3891 24.7765 30.3116 24.7765 31.4538C24.7765 32.596 25.699 33.5185 26.8411 33.5185C27.9834 33.5185 28.9059 32.596 28.9059 31.4538V14.3651C28.7302 6.41377 22.2725 0 14.3651 0Z'/%3E%3Cpath fill='%230092FF' d='M15.068 19.5488C10.2796 20.076 6.06233 17.3524 5.66697 13.4865C5.62303 13.179 5.93054 12.9154 6.23805 13.0032C8.56634 13.7061 11.4218 13.9697 14.4529 13.6183C17.4841 13.3108 20.2077 12.4322 22.3603 11.29C22.6239 11.1582 22.9753 11.3339 23.0193 11.6415C23.4146 15.5073 19.8563 19.0656 15.068 19.5488Z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/font.css?v=2">
+<link rel="stylesheet" href="css/game.css?v=2">
+</head>
+
+<!-- The prizes, their codes and the words before the game are in js/offer.js. The mazes are in js/mazes.js -->
+<body data-state="load">
+
+<!-- the page itself, the mazes and everybody in them -->
+<canvas id="view" aria-hidden="true"></canvas>
+
+<header id="bar">
+  <div class="logo" data-logo></div>
+  <p id="lv"><b id="lv-n"></b> <span id="lv-h" role="status"></span></p>
+  <div id="tally"><div id="lives" role="img"></div><p id="score" aria-label="Points"></p></div>
+  <button id="mute" class="tool" type="button" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="no" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
+  <button id="pause" class="tool" type="button" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5.5v13M15.5 5.5v13"/></svg></button>
+</header>
+<!-- the maze of a level goes in here, as big as it fits -->
+<div id="stage"></div>
+
+<!-- title. The name is a maze of its own, see js/stage.js -->
+<main id="title" class="scr">
+  <h1 class="away">Mint Run</h1>
+  <div class="slot"></div>
+  <div class="foot">
+    <p id="lead"></p>
+    <div class="row">
+      <button id="play" class="big" type="button">Play</button>
+      <button id="levels" class="plain" type="button" hidden>Levels</button>
+      <button id="again" class="plain" type="button" hidden>Start again</button>
+    </div>
+  </div>
+</main>
+
+<!-- before a new game: the note with the prizes, then how to play -->
+<section id="offer" class="scr" role="dialog" aria-labelledby="offer-h" aria-describedby="offer-r">
+  <h2 id="offer-h"></h2>
+  <ol id="steps"></ol>
+  <div class="foot"><div id="offer-r"></div><button id="agree" class="big" type="button"></button></div>
+</section>
+<section id="how" class="scr split" role="dialog" aria-labelledby="how-h">
+  <div class="slot"></div>
+  <div class="text">
+    <h2 id="how-h"></h2>
+    <p id="how-p"></p>
+    <ul id="who"></ul>
+    <button id="start" class="big" type="button"></button>
+  </div>
+</section>
+
+<!-- all six levels -->
+<section id="ladder" class="scr" aria-labelledby="ladder-h">
+  <div class="top">
+    <h2 id="ladder-h">Levels</h2>
+    <div id="mine" hidden></div>
+    <button id="ladder-x" class="tool" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+  </div>
+  <ol id="fields"></ol>
+</section>
+
+<!-- the maze steps aside for these three: paused, out of lives, and what a level has won -->
+<section id="menu" class="panel split" role="dialog" aria-modal="true" aria-labelledby="menu-h" hidden>
+  <div class="slot"></div>
+  <div class="text">
+    <h2 id="menu-h">Paused</h2>
+    <p id="menu-p"></p>
+    <div class="row"><button id="resume" class="big" type="button">Resume</button><button id="menu-l" class="plain" type="button">Levels</button><button id="menu-s" class="plain" type="button"></button></div>
+  </div>
+</section>
+<section id="over" class="panel split" role="dialog" aria-modal="true" aria-labelledby="over-h" hidden>
+  <div class="slot"></div>
+  <div class="text">
+    <div class="head"><h2 id="over-h">Out of lives</h2><p id="over-p"></p></div>
+    <p id="over-w" role="timer" hidden><span></span><b></b></p>
+    <div id="over-c" hidden></div>
+    <div class="row"><button id="retry" class="big" type="button">Try again</button><button id="quit" type="button">Levels</button></div>
+  </div>
+</section>
+<section id="prize" class="panel split" role="dialog" aria-modal="true" aria-labelledby="prize-h" hidden>
+  <div class="slot"></div>
+  <div class="text">
+    <h2 id="prize-h"></h2>
+    <p id="prize-p"></p>
+    <div id="prize-c" hidden></div>
+    <div class="row" id="prize-r"></div>
+  </div>
+</section>
+
+<!-- the still popup on the opening screen. Its words are in js/offer.js, its picture is drawn by js/deal.js -->
+<section id="deal" role="dialog" aria-modal="true" aria-labelledby="deal-h" aria-describedby="deal-t deal-l" hidden>
+  <div class="sheet">
+    <canvas id="deal-p" aria-hidden="true"></canvas>
+    <div class="words"><h2 id="deal-h"></h2><p id="deal-t"></p></div>
+    <ul id="deal-l"></ul>
+    <button id="deal-go" class="big" type="button"></button>
+    <button id="deal-x" class="tool" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+  </div>
+</section>
+
+<!-- start again -->
+<section id="sure" role="dialog" aria-modal="true" aria-labelledby="sure-t" hidden>
+  <div class="sheet"><p id="sure-t"></p><div class="row"><button id="yes" class="big" type="button">Start again</button><button id="no" class="plain" type="button">Cancel</button></div></div>
+</section>
+
+<div id="wipe" aria-hidden="true"></div>
+<noscript><p>Mint Run needs JavaScript. Turn it on, then reload this page.</p></noscript>
+
+<script src="js/offer.js?v=2"></script>
+<script src="js/util.js?v=2"></script>
+<script src="js/brand.js?v=2"></script>
+<script src="js/mazes.js?v=2"></script>
+<script src="js/art.js?v=2"></script>
+<script src="js/board.js?v=2"></script>
+<script src="js/run.js?v=2"></script>
+<script src="js/play.js?v=2"></script>
+<script src="js/stage.js?v=2"></script>
+<script src="js/audio.js?v=2"></script>
+<script src="js/input.js?v=2"></script>
+<script src="js/prizes.js?v=2"></script>
+<script src="js/panels.js?v=2"></script>
+<script src="js/deal.js?v=2"></script>
+<script src="js/main.js?v=2"></script>
+</body>
+</html>
